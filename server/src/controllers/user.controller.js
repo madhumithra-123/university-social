@@ -77,7 +77,6 @@ const followUser = async (req, res, next) => {
     const alreadyFollowing = currentUser.following.includes(req.params.id);
 
     if (alreadyFollowing) {
-      // Unfollow
       currentUser.following = currentUser.following.filter(
         (id) => id.toString() !== req.params.id
       );
@@ -85,9 +84,21 @@ const followUser = async (req, res, next) => {
         (id) => id.toString() !== req.user._id.toString()
       );
     } else {
-      // Follow
       currentUser.following.push(req.params.id);
       userToFollow.followers.push(req.user._id);
+
+      // Send real-time notification
+      const io = req.app.get("io");
+      const onlineUsers = req.app.get("onlineUsers");
+      const targetSocketId = onlineUsers.get(req.params.id);
+
+      if (targetSocketId) {
+        io.to(targetSocketId).emit("notification", {
+          type: "follow",
+          message: `${req.user.name} started following you`,
+          userId: req.user._id,
+        });
+      }
     }
 
     await currentUser.save();

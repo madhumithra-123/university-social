@@ -17,21 +17,31 @@ const Layout = ({ children }) => {
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState([]);
 
-  useEffect(() => {
-    if (user) {
-      socket = io(import.meta.env.VITE_SOCKET_URL || "http://localhost:5000", {
-  withCredentials: true,
-});
+useEffect(() => {
+  if (user) {
+    socket = io(import.meta.env.VITE_SOCKET_URL || "http://localhost:5000", {
+      withCredentials: true,
+    });
+
+    // Join on initial connect
+    socket.on("connect", () => {
       socket.emit("join", user._id);
-      socket.on("notification", (data) => {
-        setNotifications((prev) => [data, ...prev]);
-        toast(data.message, { icon: "🔔" });
-      });
-    }
-    return () => {
-      if (socket) socket.disconnect();
-    };
-  }, [user]);
+    });
+
+    // Re-join after reconnect (important for Render free tier sleep/wake)
+    socket.on("reconnect", () => {
+      socket.emit("join", user._id);
+    });
+
+    socket.on("notification", (data) => {
+      setNotifications((prev) => [data, ...prev]);
+      toast(data.message, { icon: "🔔" });
+    });
+  }
+  return () => {
+    if (socket) socket.disconnect();
+  };
+}, [user]);
 
   const handleLogout = async () => {
     if (socket) socket.disconnect();
